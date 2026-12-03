@@ -18,8 +18,11 @@ const LINE =
 // the output is exactly one line of 1..199 characters, names the comb and
 // the bald head, carries a price and a reason or nudge a buyer could act
 // on, stays plain text with no filler, and carries no tired sales cliché.
-// Anything else fails loudly (non-zero exit) instead of shipping a broken
-// entry.
+// It also holds the joke to the brief's shape: the laugh must land in the
+// last few words (the refund clause closes the line), no word may be
+// hammered past twice, and the line must stay tight enough that every word
+// earns its place. Anything else fails loudly (non-zero exit) instead of
+// shipping a broken entry.
 function verifyGate(text: string): string[] {
   const problems: string[] = [];
   const trimmed = text.trim();
@@ -49,6 +52,34 @@ function verifyGate(text: string): string[] {
   if (/ {2,}|\t/.test(trimmed)) problems.push("output has doubled spaces or tabs");
   const words = trimmed.split(/\s+/).filter(Boolean);
   if (words.length < 8) problems.push(`output has only ${words.length} words, expected at least 8`);
+
+  // Economy: the brief gives 199 characters, not a licence to ramble — a
+  // one-line pitch that needs more than 30 words is padding, not selling.
+  if (words.length > 30)
+    problems.push(`output has ${words.length} words, over the 30-word economy cap`);
+
+  // No word hammered over and over: repetition past twice is a chant,
+  // not a pitch.
+  const counts = new Map<string, number>();
+  for (const w of words) {
+    const bare = w.toLowerCase().replace(/[^a-z]/g, "");
+    if (!bare) continue;
+    counts.set(bare, (counts.get(bare) ?? 0) + 1);
+  }
+  for (const [word, n] of counts) {
+    if (n > 2) problems.push(`word "${word}" repeats ${n} times`);
+  }
+
+  // Comic timing, checked mechanically: the laugh must land in the last few
+  // words, so the line has to close on the refund clause — the guarantee
+  // that can never be called in. A line that ends anywhere else buries it.
+  if (!/refund you double\.?$/.test(trimmed))
+    problems.push('output does not close on the refund punchline ("refund you double")');
+  // The guarantee must be the hinge of the joke, not a stray word: the
+  // refund clause has to sit in the second half of the line.
+  const refundAt = trimmed.toLowerCase().indexOf("refund you double");
+  if (refundAt >= 0 && refundAt < trimmed.length / 2)
+    problems.push("the refund punchline sits in the first half of the line");
 
   // Reject tired sales clichés and the laziest bald jokes: the humour must
   // come from the guarantee, not from a borrowed line.
